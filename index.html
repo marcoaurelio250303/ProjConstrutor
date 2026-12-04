@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7fb">
+  <meta name="description" content="Gestão simples de projetos, materiais e custos de obras.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>ProjConstrutor — Gestão de obras</title>
   <style> 
     :root {
@@ -206,7 +212,10 @@
         <span><span class="brand-title">ProjConstrutor</span><span class="brand-subtitle">Gestão simples para sua obra</span></span>
       </a>
       <div class="topbar-actions">
-        <span class="local-note">Seus dados ficam neste navegador</span>
+        <span class="local-note">Seus dados ficam neste aparelho</span>
+        <button class="btn secondary" type="button" id="installButton" title="Instalar no celular">
+          <span aria-hidden="true">⌂</span> Instalar
+        </button>
         <button class="btn secondary" type="button" id="exportButton" title="Exportar backup">
           <span aria-hidden="true">↓</span> Exportar
         </button>
@@ -222,8 +231,17 @@
       <section id="dashboardView" aria-label="Painel de projetos"></section>
       <section id="projectView" class="hidden" aria-label="Detalhes do projeto"></section>
     </main>
-    <footer>ProjConstrutor salva automaticamente os dados neste navegador. Exporte um backup para transferi-los ou guardá-los.</footer>
+    <footer>ProjConstrutor salva automaticamente os dados neste aparelho. Exporte um backup para transferi-los ou guardá-los.</footer>
   </div>
+
+  <dialog id="installDialog">
+    <div class="dialog-head"><div><p class="eyebrow">Acesso rápido</p><h2>Instalar ProjConstrutor</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button></div>
+    <div class="dialog-body">
+      <p id="installInstructions" class="muted" style="margin-top:0"></p>
+      <p class="small muted">Os projetos ficam armazenados localmente neste aparelho e navegador. Para transferi-los para outro aparelho, use Exportar e depois Importar.</p>
+      <div class="dialog-actions"><button class="btn secondary" type="button" data-close-dialog>Entendi</button><button class="btn hidden" type="button" id="nativeInstallButton">Instalar agora</button></div>
+    </div>
+  </dialog>
 
   <dialog id="projectDialog">
     <form id="projectForm">
@@ -296,6 +314,7 @@
       const storageAlert = document.getElementById("storageAlert");
       const toast = document.getElementById("toast");
       const dialogs = {
+        install: document.getElementById("installDialog"),
         project: document.getElementById("projectDialog"),
         service: document.getElementById("serviceDialog"),
         material: document.getElementById("materialDialog"),
@@ -303,6 +322,7 @@
       };
       let activeProjectId = null;
       let toastTimer;
+      let installPrompt = null;
       let storageLoadFailed = false;
       let projects = loadProjects();
 
@@ -831,6 +851,50 @@
         activeProjectId = null;
         render();
       });
+
+      const installInstructions = document.getElementById("installInstructions");
+      const nativeInstallButton = document.getElementById("nativeInstallButton");
+      const installButton = document.getElementById("installButton");
+      function showInstallHelp() {
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        const isInstalled = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+        if (isInstalled) {
+          installInstructions.textContent = "O ProjConstrutor já está instalado neste aparelho.";
+        } else if (isIos) {
+          installInstructions.textContent = "No Safari, toque em Compartilhar e escolha \"Adicionar à Tela de Início\".";
+        } else {
+          installInstructions.textContent = "Toque em \"Instalar agora\" ou abra o menu do navegador e escolha \"Instalar app\" ou \"Adicionar à tela inicial\".";
+        }
+        nativeInstallButton.classList.toggle("hidden", !installPrompt);
+        dialogs.install.showModal();
+      }
+
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        installPrompt = event;
+        installButton.title = "Instalar ProjConstrutor neste aparelho";
+      });
+
+      installButton.addEventListener("click", showInstallHelp);
+      nativeInstallButton.addEventListener("click", async () => {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        const result = await installPrompt.userChoice;
+        if (result.outcome === "accepted") dialogs.install.close();
+        installPrompt = null;
+        nativeInstallButton.classList.add("hidden");
+      });
+
+      window.addEventListener("appinstalled", () => {
+        installPrompt = null;
+        dialogs.install.close();
+        showToast("ProjConstrutor instalado neste aparelho.");
+      });
+
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+          .catch(error => showToast("Não foi possível ativar o modo offline: " + error.message, true));
+      }
 
       render();
     })();
