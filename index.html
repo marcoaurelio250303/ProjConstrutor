@@ -133,6 +133,8 @@
     .advance-row span:first-child { color: var(--muted); }
     .advance-row-detail { min-width: 0; flex: 1; }
     .advance-observation { margin-top: 3px; overflow-wrap: anywhere; color: var(--ink); }
+    .advance-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; }
+    .advance-summary-values { display: flex; flex-wrap: wrap; gap: 5px 12px; }
     .material-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
     .material-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
     .material-name { font-size: 13px; font-weight: 750; }
@@ -563,6 +565,7 @@
 
       function renderContractor(contractor, serviceId) {
         const paid = contractor.advances.reduce((sum, advance) => sum + advance.value, 0);
+        const advanceCount = contractor.advances.length;
         const balance = contractor.value - paid;
         const startDate = contractor.startDate ? `Início ${formatDate(contractor.startDate)}` : "Início não informado";
         return `<article class="contractor-card">
@@ -576,7 +579,13 @@
             <div class="field observation-field"><label>Observação <span class="muted">(até 100 caracteres)</span></label><input name="observation" type="text" maxlength="100" placeholder="Ex.: pagamento da primeira etapa"></div>
             <button class="btn secondary small-btn" type="submit">Lançar</button>
           </form>
-          <div class="advance-list">${contractor.advances.length ? contractor.advances.slice().sort((a, b) => b.date.localeCompare(a.date)).map(advance => `<div class="advance-row"><div class="advance-row-detail"><span>${formatDate(advance.date)}</span>${advance.observation ? `<div class="advance-observation">${escapeHtml(advance.observation)}</div>` : ""}</div><strong>${money(advance.value)}</strong><button class="btn ghost danger small-btn" type="button" data-action="delete-advance" data-id="${escapeHtml(advance.id)}" data-service-id="${escapeHtml(serviceId)}" data-contractor-id="${escapeHtml(contractor.id)}" aria-label="Excluir adiantamento de ${money(advance.value)}">Excluir</button></div>`).join("") : `<div class="muted small">Nenhum adiantamento lançado.</div>`}</div>
+          <div class="advance-list">
+            <div class="advance-entries">${advanceCount ? contractor.advances.slice().sort((a, b) => b.date.localeCompare(a.date)).map(advance => `<div class="advance-row"><div class="advance-row-detail"><span>${formatDate(advance.date)}</span>${advance.observation ? `<div class="advance-observation">${escapeHtml(advance.observation)}</div>` : ""}</div><strong>${money(advance.value)}</strong><button class="btn ghost danger small-btn" type="button" data-action="delete-advance" data-id="${escapeHtml(advance.id)}" data-service-id="${escapeHtml(serviceId)}" data-contractor-id="${escapeHtml(contractor.id)}" aria-label="Excluir adiantamento de ${money(advance.value)}">Excluir</button></div>`).join("") : `<div class="muted small">Nenhum adiantamento lançado.</div>`}</div>
+            <div class="advance-summary">
+              <div class="advance-summary-values"><span>Total: <strong>${money(paid)}</strong></span><span>${advanceCount} ${advanceCount === 1 ? "adiantamento" : "adiantamentos"}</span></div>
+              ${advanceCount ? `<button class="btn ghost small-btn" type="button" data-action="toggle-advances" aria-expanded="true">Recolher</button>` : ""}
+            </div>
+          </div>
         </article>`;
       }
 
@@ -647,6 +656,14 @@
         if (!button) return;
         const action = button.dataset.action;
         const project = projects.find(item => item.id === activeProjectId);
+        if (action === "toggle-advances") {
+          const entries = button.closest(".advance-list").querySelector(".advance-entries");
+          const expanded = button.getAttribute("aria-expanded") === "true";
+          entries.classList.toggle("hidden", expanded);
+          button.setAttribute("aria-expanded", String(!expanded));
+          button.textContent = expanded ? "Expandir" : "Recolher";
+          return;
+        }
         if (action === "new-project") openProjectDialog(null);
         if (action === "open-project") { activeProjectId = button.dataset.id; render(); }
         if (action === "back-dashboard") { activeProjectId = null; render(); }
